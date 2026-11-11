@@ -38,16 +38,19 @@ public static class Algorithms
         return result;
     }
 
-    public static void FuzzyCMeans
+    public static List<FcmIterationState> FuzzyCMeans
     (
         int iters,
         Func<double[], double[], double> distance,
-        int m, 
+        int m,
         List<double[]> samples,
         Random random,
-        double fcm_m = 2
+        double fcm_m = 2,
+        double threshold = 0.6
     )
     {
+        List<FcmIterationState> result = [];
+
         //Liczba próbek
         int M = samples.Count;
 
@@ -63,6 +66,9 @@ public static class Algorithms
         //1.2 + 1.5 Środki grup
         var V = Helper.CalculateCenters(m, n, M, samples, fcm_m, U);
 
+        //Iteracja 0 po inicjalizacji
+        result.Add(new FcmIterationState(0, U, V, samples, threshold));
+
         for (int iter = 0; iter < iters; iter++)
         {
            D = Helper.CalculateDistances(samples, V, m, M, n, distance);
@@ -71,9 +77,12 @@ public static class Algorithms
 
            Helper.ValidateMemberships(U, m, M);
 
-           V = Helper.CalculateCenters(m, n, M, samples, fcm_m, U); 
+           V = Helper.CalculateCenters(m, n, M, samples, fcm_m, U);
+
+           result.Add(new FcmIterationState(iter + 1, U, V, samples, threshold));
         }
 
+        return result;
     }
 
 

@@ -8,8 +8,14 @@ namespace Grouping
         //Próbki
         private List<double[]> samples = [];
 
-        //Stany po każdej iteracji
-        private List<IterationState> states = [];
+        //Stany po każdej iteracji k-średnich
+        private List<IterationState> kMeansStates = [];
+
+        //Stany po każdej iteracji FCM
+        private List<FcmIterationState> fcmStates = [];
+
+        //Czy wyświetlany jest wynik FCM
+        private bool showingFcm = false;
 
         //Opis do tytułu wykresu
         private string runDescription = "";
@@ -25,6 +31,7 @@ namespace Grouping
             //Maksymalnie tyle grup ile próbek
             numericUpDownGroups.Maximum = samples.Count;
 
+            comboBoxAlgorithm.SelectedIndex = 0;
             comboBoxDistance.SelectedIndex = 0;
         }
 
@@ -61,82 +68,168 @@ namespace Grouping
             var random = new Random((int)numericUpDownSeed.Value);
             var distance = GetSelectedDistance();
 
-            states = Algorithms.KMeans(m, iters, samples, random, distance);
+            if (comboBoxAlgorithm.SelectedIndex == 0)
+            {
+                kMeansStates = Algorithms.KMeans(m, iters, samples, random, distance);
+                showingFcm = false;
 
-            runDescription = $"k-średnie, {comboBoxDistance.Text}, m = {m}";
+                runDescription = $"k-średnie, {comboBoxDistance.Text}, m = {m}";
+                columnCount.HeaderText = "Liczba próbek";
+            }
+            else
+            {
+                double fcmM = (double)numericUpDownFcmM.Value;
+                double threshold = (double)numericUpDownThreshold.Value;
+
+                //Przerwanie przy wartościach nieoznaczonych w U
+                try
+                {
+                    fcmStates = Algorithms.FuzzyCMeans(iters, distance, m, samples, random, fcmM, threshold);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    MessageBox.Show(ex.Message, "Fuzzy c-means", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                showingFcm = true;
+
+                runDescription = $"FCM, {comboBoxDistance.Text}, m = {m}, fcm_m = {fcmM:0.0}";
+                columnCount.HeaderText = $"Liczba próbek (U > {threshold:0.00})";
+            }
 
             //Ustawienie suwaka
-            trackBarIteration.Maximum = states.Count - 1;
+            trackBarIteration.Maximum = GetStatesCount() - 1;
             trackBarIteration.Value = 0;
             ShowIteration(0);
+        }
+
+        private int GetStatesCount()
+        {
+            if (showingFcm)
+            {
+                return fcmStates.Count;
+            }
+
+            return kMeansStates.Count;
         }
 
         //Wyświetlenie wybranej iteracji
         private void ShowIteration(int index)
         {
-            if (states.Count == 0)
+            int statesCount = GetStatesCount();
+
+            if (statesCount == 0)
             {
                 return;
             }
 
-            var state = states[index];
+            int iteration;
 
-            //Wyczyszczenie wykresu
+            //Wyczyszczenie wykresu i tabeli
             formsPlot.Reset();
-            Plotter.DrawState(formsPlot.Plot, samples, state, $"{runDescription}, iteracja {state.iteration}");
-            formsPlot.Refresh();
-
-            labelIteration.Text = $"Iteracja {state.iteration} / {states.Count - 1}";
-            buttonPrevious.Enabled = index > 0;
-            buttonNext.Enabled = index < states.Count - 1;
-
-            FillStatsTable(state);
-        }
-
-        private void FillStatsTable(IterationState state)
-        {
             dataGridViewStats.Rows.Clear();
 
-            for (int j = 0; j < state.groupStates.Count; j++)
+            if (showingFcm)
             {
-                var group = state.groupStates[j];
-                string centerX1 = state.V[j][0].ToString("F4");
-                string centerX2 = state.V[j][1].ToString("F4");
+                var state = fcmStates[index];
+                iteration = state.iteration;
 
-                int rowIndex;
-
-                //Pusta grupa
-                if (group.samplesCount == 0)
-                {
-                    rowIndex = dataGridViewStats.Rows.Add(
-                        $"Grupa {j + 1}", centerX1, centerX2, 0, "-", "-", "-", "-");
-                }
-                else
-                {
-                    rowIndex = dataGridViewStats.Rows.Add(
-                        $"Grupa {j + 1}", centerX1, centerX2, group.samplesCount,
-                        group.minX1.ToString("F4"), group.maxX1.ToString("F4"),
-                        group.minX2.ToString("F4"), group.maxX2.ToString("F4"));
-                }
-
-                //Kolor grupy taki jak na wykresie
-                var plotColor = Plotter.GetGroupColor(j);
-                var cellColor = Color.FromArgb(plotColor.R, plotColor.G, plotColor.B);
-                var groupCell = dataGridViewStats.Rows[rowIndex].Cells[0];
-                groupCell.Style.BackColor = cellColor;
-                groupCell.Style.SelectionBackColor = cellColor;
-                groupCell.Style.ForeColor = Color.White;
-                groupCell.Style.SelectionForeColor = Color.White;
+                Plotter.DrawFcmState(formsPlot.Plot, samples, state, $"{runDescription}, iteracja {iteration}");
+                FillFcmStatsTable(state);
             }
+            else
+            {
+                var state = kMeansStates[index];
+                iteration = state.iteration;
+
+                Plotter.DrawState(formsPlot.Plot, samples, state, $"{runDescription}, iteracja {iteration}");
+                FillStatsTable(state);
+            }
+
+            formsPlot.Refresh();
+
+            labelIteration.Text = $"Iteracja {iteration} / {statesCount - 1}";
+            buttonPrevious.Enabled = index > 0;
+            buttonNext.Enabled = index < statesCount - 1;
 
             //Bez zaznaczenia
             dataGridViewStats.ClearSelection();
             dataGridViewStats.CurrentCell = null;
         }
 
+        private void FillStatsTable(IterationState state)
+        {
+            for (int j = 0; j < state.groupStates.Count; j++)
+            {
+                AddGroupRow(
+                    $"Grupa {j + 1}",
+                    state.V[j][0].ToString("F4"),
+                    state.V[j][1].ToString("F4"),
+                    state.groupStates[j],
+                    GetGroupCellColor(j));
+            }
+        }
+
+        private void FillFcmStatsTable(FcmIterationState state)
+        {
+            for (int j = 0; j < state.groupStates.Count; j++)
+            {
+                AddGroupRow(
+                    $"Grupa {j + 1}",
+                    state.V[j, 0].ToString("F4"),
+                    state.V[j, 1].ToString("F4"),
+                    state.groupStates[j],
+                    GetGroupCellColor(j));
+            }
+
+            //Próbki bez grupy
+            AddGroupRow("Bez grupy", "-", "-", state.unassignedState, Color.Gray);
+        }
+
+        private void AddGroupRow(string name, string centerX1, string centerX2, GroupState group, Color color)
+        {
+            int rowIndex;
+
+            //Pusta grupa
+            if (group.samplesCount == 0)
+            {
+                rowIndex = dataGridViewStats.Rows.Add(
+                    name, centerX1, centerX2, 0, "-", "-", "-", "-");
+            }
+            else
+            {
+                rowIndex = dataGridViewStats.Rows.Add(
+                    name, centerX1, centerX2, group.samplesCount,
+                    group.minX1.ToString("F4"), group.maxX1.ToString("F4"),
+                    group.minX2.ToString("F4"), group.maxX2.ToString("F4"));
+            }
+
+            //Kolor grupy taki jak na wykresie
+            var groupCell = dataGridViewStats.Rows[rowIndex].Cells[0];
+            groupCell.Style.BackColor = color;
+            groupCell.Style.SelectionBackColor = color;
+            groupCell.Style.ForeColor = Color.White;
+            groupCell.Style.SelectionForeColor = Color.White;
+        }
+
+        private Color GetGroupCellColor(int group)
+        {
+            var plotColor = Plotter.GetGroupColor(group);
+            return Color.FromArgb(plotColor.R, plotColor.G, plotColor.B);
+        }
+
         private void buttonRun_Click(object sender, EventArgs e)
         {
             RunAlgorithm();
+        }
+
+        private void comboBoxAlgorithm_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            //fcm_m i próg tylko dla FCM
+            bool isFcm = comboBoxAlgorithm.SelectedIndex == 1;
+            numericUpDownFcmM.Enabled = isFcm;
+            numericUpDownThreshold.Enabled = isFcm;
         }
 
         private void comboBoxDistance_SelectedIndexChanged(object sender, EventArgs e)
