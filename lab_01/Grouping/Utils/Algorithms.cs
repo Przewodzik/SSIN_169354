@@ -37,4 +37,44 @@ public static class Algorithms
 
         return result;
     }
+
+    public static void FuzzyCMeans
+    (
+        int iters,
+        Func<double[], double[], double> distance,
+        int m, 
+        List<double[]> samples,
+        Random random,
+        double fcm_m = 2
+    )
+    {
+        //Liczba próbek
+        int M = samples.Count;
+
+        //Liczba artybutów
+        int n = samples[0].Length;
+
+        //1.1 + 1.3 Odległość próbek i ich inicjalizacja
+        var D = Helper.InitializeDistances(m, M, random);
+
+        //1.1 + 1.4 Przynależność próbek
+        var U = Helper.CalculateMemberships(D, fcm_m, m, M);
+
+        //1.2 + 1.5 Środki grup
+        var V = Helper.CalculateCenters(m, n, M, samples, fcm_m, U);
+
+        for (int iter = 0; iter < iters; iter++)
+        {
+           D = Helper.CalculateDistances(samples, V, m, M, n, distance);
+
+           U = Helper.CalculateMemberships(D, fcm_m, m, M);
+
+           Helper.ValidateMemberships(U, m, M);
+
+           V = Helper.CalculateCenters(m, n, M, samples, fcm_m, U); 
+        }
+
+    }
+
+
 }

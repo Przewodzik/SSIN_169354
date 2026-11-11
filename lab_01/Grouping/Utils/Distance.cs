@@ -63,4 +63,5 @@ public static class Distance
 
         return Math.Pow(sum, 1 / minK);
     }
+    
 }
