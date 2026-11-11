@@ -1,8 +1,28 @@
-namespace lab_01.Utils;
+using System.Globalization;
+
+namespace Grouping.Utils;
 
 
 public static class Helper
 {
+    //Metoda do wczytywania danych
+    public static List<double[]> LoadData(string path)
+    {
+        string[] lines = File.ReadAllLines(path);
+        var samples = new List<double[]>();
+
+        foreach(string line in lines)
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                var values = line.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+                samples.Add(values);
+            }
+        }
+
+        return samples;
+    }
+
     //Metoda do wylosowania m środków
     public static List<double[]> InitializeCenters(List<double[]> samples, int m, Random random)
     {
@@ -59,18 +79,23 @@ public static class Helper
         return u;
     }
 
-    public static void UpdateCenters(List<double[]> samples, int[] u, List<double[]> V)
+    public static List<double[]> UpdateCenters(List<double[]> samples, int[] u, List<double[]> V)
     {
-        int n = samples[0].Length;              
+        int n = samples[0].Length;
+
+        //Nowa lista środków
+        var newV = new List<double[]>();
 
         for (int j = 0; j < V.Count; j++)
         {
             var newCenter = new double[n];
-            
+
             int samplesInGroup = u.Count(s => s == j);
 
+            //Pusta grupa zachowuje swój poprzedni środek
             if (samplesInGroup == 0)
             {
+                newV.Add(V[j]);
                 continue;
             }
 
@@ -92,8 +117,10 @@ public static class Helper
 
             }
 
-            V[j] = newCenter;
+            newV.Add(newCenter);
         }
+
+        return newV;
     }
 
 }
