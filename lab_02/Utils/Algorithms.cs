@@ -174,4 +174,146 @@ public class Algorithms
         }
 
     }
+
+    public static void MuPlusLambda
+    (
+        int mu,
+        int lambda,
+        int iteracje_liczba,
+        int turniej_rozmiar,
+        double mutacja_poziom,
+        Random random
+    )
+    {
+        var pula_rodzicielska = new double[mu, 2];
+        var oceny_puli_rodzicielskiej = new double[mu];
+
+        // 1. Stworzenie w losowy sposób puli rodzicielskiej 
+        for (int i = 0; i < mu; i++)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                pula_rodzicielska[i,j] = random.NextDouble() * 100;
+            }
+        }
+
+        // 2 Wykonanie pętli iteracje_liczba razy
+        for (int i = 0; i < iteracje_liczba; i++)
+        {
+            // 2.1 Ocena każdego osobnika przy pomocy funkcji przystosowania
+            for (int j = 0; j < mu; j++)
+            {
+                oceny_puli_rodzicielskiej[j] = Helper.FunctionF(pula_rodzicielska[j,0], pula_rodzicielska[j,1]);
+            }
+
+            // 2.2 Stworzenie pustej puli potomnej nowych osobników
+            var pula_potomna = new double[lambda, 2];
+
+            for (int j = 0; j < lambda; j++)
+            {
+                // Lista przechowująca indeksy osobników do turnieju
+                var oss_turniej = new List<int>();
+
+                while(oss_turniej.Count != turniej_rozmiar)
+                {
+                    var indeks_losowego_osobnika = random.Next(mu);
+
+                    if (!oss_turniej.Contains(indeks_losowego_osobnika))
+                    {
+                     oss_turniej.Add(indeks_losowego_osobnika);   
+                    }
+                }
+
+                // Najlepszy osobnik ze zbioru oss_turniej (indeks osobnika w )
+                int os_n = 0;
+                double najlepszy_wynik = Double.NegativeInfinity;
+
+                // 2.3.1.2 Niech os_n będzie najlepszym osobnikiem ze zbioru oss_turniej biorąc pod uwagę unkcję przystosowania F()
+                for (int k = 0; k < turniej_rozmiar; k++)
+                {
+                    var indeks_osobnika = oss_turniej[k];
+                    double wynik = Helper.FunctionF(pula_rodzicielska[indeks_osobnika, 0], pula_rodzicielska[indeks_osobnika, 1]);
+
+                    if (wynik > najlepszy_wynik)
+                    {
+                        najlepszy_wynik = wynik;
+                        os_n = oss_turniej[k];
+                    }
+
+                }
+
+                // 2.3.2 Dokonanie mutacji na os_n poprzez dodanie do  x1,x2 tego osobnika drobnej wartości z przedziału [-mutacja_poziom; +mutacja_poziom]
+                for (int k = 0; k < 2; k++)
+                {
+                    pula_potomna[j,k] = pula_rodzicielska[os_n,k] + (-mutacja_poziom + random.NextDouble() * (2 * mutacja_poziom)); 
+                }
+
+            }
+
+            // 2.4 Oceny puli potomne
+            var oceny_puli_potomnej = new double[lambda];
+
+            for (int j = 0; j < lambda; j++)
+            {
+                oceny_puli_potomnej[j] = Helper.FunctionF(pula_potomna[j,0],pula_potomna[j,1]);
+            }
+
+            // 2.5 Nowa pula rodzicielska z µ najlepszych z puli rodzicielskiej i potomnej
+
+            // Połączenie puli rodzicielskiej i potomnej
+            var pula_polaczona = new double[mu + lambda, 2];
+            var oceny_puli_polaczonej = new double[mu + lambda];
+
+            for (int j = 0; j < mu; j++)
+            {
+                pula_polaczona[j,0] = pula_rodzicielska[j,0];
+                pula_polaczona[j,1] = pula_rodzicielska[j,1];
+                oceny_puli_polaczonej[j] = oceny_puli_rodzicielskiej[j];
+            }
+
+            for (int j = 0; j < lambda; j++)
+            {
+                pula_polaczona[mu + j,0] = pula_potomna[j,0];
+                pula_polaczona[mu + j,1] = pula_potomna[j,1];
+                oceny_puli_polaczonej[mu + j] = oceny_puli_potomnej[j];
+            }
+
+            // Wybór µ najlepszych
+            var wybrane = new List<int>();
+
+            for (int m = 0; m < mu; m++)
+            {
+                int indeks_max = -1;
+                double max = double.NegativeInfinity;
+
+                for (int j = 0; j < mu + lambda; j++)
+                {
+                    if (!wybrane.Contains(j) && oceny_puli_polaczonej[j] > max)
+                    {
+                        max = oceny_puli_polaczonej[j];
+                        indeks_max = j;
+                    }
+                }
+
+                wybrane.Add(indeks_max);
+
+                // Przepisanie do nowej puli rodzicielskiej
+                pula_rodzicielska[m,0] = pula_polaczona[indeks_max,0];
+                pula_rodzicielska[m,1] = pula_polaczona[indeks_max,1];
+            }
+        }
+
+        //Indeks najlepszego osobnika
+        int najlepszy_osobnik = 0;
+        
+        // 3. Wybranie najlepszego osobnika
+        for (int i = 0; i < mu ; i ++)
+        {
+            oceny_puli_rodzicielskiej[i] = Helper.FunctionF(pula_rodzicielska[i,0], pula_rodzicielska[i,1]);
+        }
+
+        var maks_wartosc = oceny_puli_rodzicielskiej.Max();
+        najlepszy_osobnik = Array.IndexOf(oceny_puli_rodzicielskiej, maks_wartosc);
+
+    }
 }
