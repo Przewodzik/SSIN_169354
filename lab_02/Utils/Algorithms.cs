@@ -1,11 +1,12 @@
 using System;
 using System.Linq;
+using lab_02.Classes;
 
 namespace lab_02.Utils;
 
 public class Algorithms
 {
-    public static void OnePlusOne
+    public static List<OnePlusOneState> OnePlusOne
     (
         double rozrzut,
         double wsp_przyrostu,
@@ -20,6 +21,9 @@ public class Algorithms
 
         // 2. Wartość funkcji przystosowania
         var y = Math.Sin(x / 10) * Math.Sin(x / 200);
+
+        //Historia iteracji do wyświetlenia
+        var historia = new List<OnePlusOneState> { new OnePlusOneState(0, x, y, rozrzut) };
 
         // 3. Pęta l_iteracji razy
         for (int i = 0; i < l_iteracji; i++)
@@ -46,11 +50,15 @@ public class Algorithms
             {
                 rozrzut /= wsp_przyrostu;
             }
-            
-        } 
+
+            //Zapis stanu po iteracji
+            historia.Add(new OnePlusOneState(i + 1, x, y, rozrzut));
+        }
+
+        return historia;
     }
 
-    public static void PSO
+    public static List<PsoState> PSO
     (
         int N,
         double r_inercji,
@@ -91,6 +99,9 @@ public class Algorithms
         // 3. Stworzenie tablicy dwuwymiarowej określającej prędkość o rozmiarze N x n 
         var V = new double[N,n];
        
+
+        //Historia iteracji do wyświetlenia
+        var historia = new List<PsoState>();
 
         // 4. Wykonaj algorytm w pętli przez iteracje_liczba razy
         for (int iter = 0; iter < iteracje_liczba; iter++)
@@ -136,6 +147,9 @@ public class Algorithms
                 }
             }
 
+            //Zapis stanu: położenia po iter ruchach i aktualny x_glob
+            historia.Add(new PsoState(iter, X, x_glob));
+
             // 4.4 Wykonanie pętli po wszystkich osobnikach
             for (int j = 0; j < N; j++)
             {
@@ -173,9 +187,13 @@ public class Algorithms
 
         }
 
+        //Stan po ostatnim ruchu
+        historia.Add(new PsoState(iteracje_liczba, X, x_glob));
+
+        return historia;
     }
 
-    public static void MuPlusLambda
+    public static List<MuPlusLambdaState> MuPlusLambda
     (
         int mu,
         int lambda,
@@ -196,6 +214,9 @@ public class Algorithms
                 pula_rodzicielska[i,j] = random.NextDouble() * 100;
             }
         }
+
+        //Historia iteracji do wyświetlenia
+        var historia = new List<MuPlusLambdaState> { new MuPlusLambdaState(0, pula_rodzicielska) };
 
         // 2 Wykonanie pętli iteracje_liczba razy
         for (int i = 0; i < iteracje_liczba; i++)
@@ -301,6 +322,9 @@ public class Algorithms
                 pula_rodzicielska[m,0] = pula_polaczona[indeks_max,0];
                 pula_rodzicielska[m,1] = pula_polaczona[indeks_max,1];
             }
+
+            //Zapis stanu po iteracji
+            historia.Add(new MuPlusLambdaState(i + 1, pula_rodzicielska));
         }
 
         //Indeks najlepszego osobnika
@@ -315,5 +339,6 @@ public class Algorithms
         var maks_wartosc = oceny_puli_rodzicielskiej.Max();
         najlepszy_osobnik = Array.IndexOf(oceny_puli_rodzicielskiej, maks_wartosc);
 
+        return historia;
     }
 }
