@@ -1,4 +1,5 @@
 using System;
+using lab_03.Classes;
 
 namespace lab_03.Utils;
 
@@ -8,10 +9,11 @@ public class Algorithm
     (
         int[,] BA, 
         int[,] BB,
-        Func<int, int, int, int, double> distance
+        Func<int, int, int, int, double> distance,
+        List<MatchStep>? historia = null
     )
     {
-        // 1.  miara := 0 
+        // 1.  miara := 0
         double miara = 0;
 
         // 2. Wykonaj pętlę dla każdego czarnego punktu o pozycji (pay, pax) w BA
@@ -41,7 +43,10 @@ public class Algorithm
                     }
 
                     // 2.3 miara := miara +  odl_min
-                    miara += odl_min; 
+                    miara += odl_min;
+
+                    //Zapis kroku
+                    historia?.Add(new MatchStep(pay, pax, odl_min, miara));
                 }  
             }
         }
@@ -49,7 +54,7 @@ public class Algorithm
         return miara;
     }
 
-    public static double miara_podobieństwa_obustronnego
+    public static double miara_podobienstwa_obustronnego
     (
         int[,] BA, 
         int[,] BB,
